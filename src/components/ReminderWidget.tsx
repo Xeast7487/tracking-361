@@ -107,7 +107,7 @@ export default function ReminderWidget() {
 
   return (
     <div
-      className={`fixed bottom-[88px] md:bottom-6 right-4 z-[90] flex items-start gap-2.5 pl-3 pr-2 py-2.5
+      className={`fixed bottom-[88px] md:bottom-20 right-4 z-[90] flex items-start gap-2.5 pl-3 pr-2 py-2.5
         bg-slate-900/95 border border-slate-700/60 rounded-2xl shadow-2xl shadow-black/50 backdrop-blur-sm
         transition-all duration-300 ease-out max-w-[240px]
         ${leaving ? 'opacity-0 translate-y-2' : 'opacity-100 translate-y-0'}`}
