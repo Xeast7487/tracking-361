@@ -1315,3 +1315,26 @@ export async function rejectAdjustmentRequestAction(requestId: string, adminNote
   revalidatePath('/admin/ajustements')
   return { success: true }
 }
+
+export async function getTodayHoursAction(): Promise<{ totalMinutes: number; entryCount: number }> {
+  const supabase = await createSupabaseServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { totalMinutes: 0, entryCount: 0 }
+
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date())
+  const { data } = await supabase
+    .from('time_entries')
+    .select('started_at, ended_at, total_paused_ms')
+    .eq('user_id', user.id)
+    .gte('started_at', `${today}T00:00:00`)
+    .not('ended_at', 'is', null)
+
+  if (!data?.length) return { totalMinutes: 0, entryCount: 0 }
+
+  const totalMs = data.reduce((acc, e) => {
+    const ms = new Date(e.ended_at!).getTime() - new Date(e.started_at).getTime() - (e.total_paused_ms ?? 0)
+    return acc + Math.max(0, ms)
+  }, 0)
+
+  return { totalMinutes: Math.floor(totalMs / 60_000), entryCount: data.length }
+}
