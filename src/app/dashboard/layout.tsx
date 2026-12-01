@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { createSupabaseServerClient } from '@/lib/supabase-server'
 import Nav from '@/components/Nav'
 import FloatingTimer from '@/components/FloatingTimer'
+import ReminderWidget from '@/components/ReminderWidget'
 import { getLang } from '@/lib/getLang'
 import { translations } from '@/lib/translations'
 import { getViewingUserId } from '@/lib/getViewingUser'
@@ -48,6 +49,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         {children}
       </main>
       <FloatingTimer />
+      <ReminderWidget />
     </div>
   )
 }
