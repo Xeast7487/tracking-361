@@ -1257,7 +1257,7 @@ export async function createAdjustmentRequestAction(
       `<p><strong>${name}</strong> a soumis une demande d'ajustement de temps.</p>
        <p><strong>Plage demandée :</strong> ${start} → ${end}</p>
        <p><strong>Raison :</strong> ${reason}</p>
-       <p><a href="https://app.stagingagence361.com/admin/ajustements">Voir les demandes</a></p>`
+       <p><a href="https://tracking-361.vercel.app/admin/ajustements">Voir les demandes</a></p>`
     ).catch(() => {})
   }
 
