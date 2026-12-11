@@ -33,6 +33,7 @@ function IconChevron()  { return <svg width="11" height="11" viewBox="0 0 24 24"
 function IconMenu()     { return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg> }
 function IconX()        { return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> }
 function IconDollar()   { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg> }
+function IconExternalLink() { return <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg> }
 
 // ── Types ──────────────────────────────────────────────────
 type NavItem  = { href: string; label: string; icon: React.ReactNode }
@@ -233,6 +234,11 @@ export default function Nav({ fullName, role, isWebDept }: Props) {
                 <Dropdown key={entry.label} group={entry} />
               )
             })}
+            <a href="https://www.projets361.ca" target="_blank" rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-slate-500 hover:text-slate-200 hover:bg-slate-800/60 transition-all duration-150">
+              <IconExternalLink />
+              <span>Projets</span>
+            </a>
           </div>
 
           <div className="flex-1 md:hidden" />
@@ -385,6 +391,14 @@ export default function Nav({ fullName, role, isWebDept }: Props) {
               )
             })}
           </div>
+
+          {/* Lien externe Projets */}
+          <a href="https://www.projets361.ca" target="_blank" rel="noopener noreferrer"
+            onClick={() => setMobileOpen(false)}
+            className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-colors mt-1">
+            <span className="text-slate-600"><IconExternalLink /></span>
+            Projets 361
+          </a>
 
           {/* Footer */}
           <div className="flex-shrink-0 border-t border-slate-800/60 px-4 py-3 flex items-center gap-2">
