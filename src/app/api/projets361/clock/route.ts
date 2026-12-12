@@ -57,6 +57,25 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, stopped: n })
   }
 
+  if (action === 'pause' || action === 'resume') {
+    const { data: open } = await db.from('time_entries')
+      .select('id, paused_at, total_paused_ms')
+      .eq('user_id', prof.id).is('ended_at', null).limit(1)
+    const e = (open ?? [])[0]
+    if (!e) return fail('Aucune session en cours.', 409)
+    if (action === 'pause') {
+      if (e.paused_at) return NextResponse.json({ ok: true, paused: true })
+      const { error } = await db.from('time_entries').update({ paused_at: now.toISOString() }).eq('id', e.id)
+      if (error) return fail(error.message, 500)
+      return NextResponse.json({ ok: true, paused: true })
+    }
+    if (!e.paused_at) return NextResponse.json({ ok: true, paused: false })
+    const total = (e.total_paused_ms ?? 0) + (now.getTime() - new Date(e.paused_at).getTime())
+    const { error } = await db.from('time_entries').update({ paused_at: null, total_paused_ms: total }).eq('id', e.id)
+    if (error) return fail(error.message, 500)
+    return NextResponse.json({ ok: true, paused: false })
+  }
+
   if (action === 'start') {
     const clientName = String(body?.client ?? '').trim()
     const projectName = String(body?.project ?? '').trim()
