@@ -32,7 +32,8 @@ export async function GET(req: Request) {
   }
 
   const now = Date.now()
-  const agg = new Map<string, { client: string; project: string; hours: number; users: Record<string, number> }>()
+  type Agg = { client: string; project: string; hours: number; users: Record<string, number> }
+  const agg = new Map<string, Agg>()
   const active: any[] = []
 
   for (const r of rows) {
@@ -46,7 +47,7 @@ export async function GET(req: Request) {
     const hours = Math.max(0, end - start - paused) / 3_600_000
 
     const key = `${client}|${project}`
-    const a = agg.get(key) ?? { client, project, hours: 0, users: {} }
+    const a: Agg = agg.get(key) ?? { client, project, hours: 0, users: {} }
     a.hours += hours
     a.users[user] = (a.users[user] ?? 0) + hours
     agg.set(key, a)
