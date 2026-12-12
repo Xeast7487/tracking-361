@@ -25,7 +25,7 @@ export async function GET(req: Request) {
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db
       .from('time_entries')
-      .select('id, started_at, ended_at, paused_at, total_paused_ms, clients(name), projects(name), profiles(full_name)')
+      .select('id, started_at, ended_at, paused_at, total_paused_ms, clients(name), projects(name), profiles(full_name, email)')
       .order('started_at', { ascending: false })
       .range(from, from + 999)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
@@ -54,7 +54,7 @@ export async function GET(req: Request) {
     a.users[user] = (a.users[user] ?? 0) + hours
     agg.set(key, a)
 
-    if (!r.ended_at) active.push({ user, client, project, since: r.started_at, paused: !!r.paused_at })
+    if (!r.ended_at) active.push({ user, email: ((r.profiles as any)?.email ?? '').toLowerCase(), client, project, since: r.started_at, paused: !!r.paused_at })
   }
 
   const round = (n: number) => Math.round(n * 100) / 100
