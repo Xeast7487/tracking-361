@@ -3,6 +3,8 @@ import { timingSafeEqual } from 'crypto'
 import { createSupabaseAdminClient } from '@/lib/supabase-admin'
 
 export const dynamic = 'force-dynamic'
+export const revalidate = 0
+export const fetchCache = 'force-no-store'
 
 // Lecture seule : sert les heures par client/projet au site projets361.ca.
 // Protégé par une clé secrète (variable Vercel PROJETS361_SECRET).
@@ -62,5 +64,8 @@ export async function GET(req: Request) {
     users: Object.fromEntries(Object.entries(a.users).map(([k, v]) => [k, round(v)])),
   }))
 
-  return NextResponse.json({ ok: true, generatedAt: new Date().toISOString(), projects, active })
+  return NextResponse.json(
+    { ok: true, generatedAt: new Date().toISOString(), entries: rows.length, projects, active },
+    { headers: { 'Cache-Control': 'no-store, max-age=0' } },
+  )
 }
