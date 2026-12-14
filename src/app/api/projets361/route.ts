@@ -46,7 +46,7 @@ export async function GET(req: Request) {
     const user = prof.full_name ?? ''
     const email = String(prof.email ?? '').toLowerCase()
     if (!r.ended_at) {
-      active.push({ user, email, client, project, client_id: r.client_id ?? '', project_id: r.project_id ?? '', since: r.started_at, paused: !!r.paused_at })
+      active.push({ user, email, client, project, client_id: r.client_id ?? '', project_id: r.project_id ?? '', since: r.started_at, paused: !!r.paused_at, paused_at: r.paused_at ?? null, paused_ms: r.total_paused_ms ?? 0 })
       continue
     }
     const ms = new Date(r.ended_at).getTime() - new Date(r.started_at).getTime() - (r.total_paused_ms ?? 0)
