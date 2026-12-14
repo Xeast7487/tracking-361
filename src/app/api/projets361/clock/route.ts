@@ -77,31 +77,44 @@ export async function POST(req: Request) {
   }
 
   if (action === 'start') {
-    const clientName = String(body?.client ?? '').trim()
-    const projectName = String(body?.project ?? '').trim()
-    if (!clientName || !projectName) return fail('Client et projet requis')
+    const pidIn = String(body?.project_id ?? '').trim()
+    let client: { id: string; name: string } | undefined
+    let project: { id: string; name: string } | undefined
+    let createdClient = false, createdProject = false
 
-    // Client : trouvé sans tenir compte des accents/majuscules, sinon créé.
-    const { data: clients, error: ce } = await db.from('clients').select('id, name')
-    if (ce) return fail(ce.message, 500)
-    let client = (clients ?? []).find(c => norm(c.name) === norm(clientName))
-    let createdClient = false
-    if (!client) {
-      const { data, error } = await db.from('clients').insert({ name: clientName }).select('id, name').single()
-      if (error || !data) return fail(error?.message ?? 'Création du client impossible', 500)
-      client = data; createdClient = true
-    }
+    if (pidIn) {
+      // Projet lié par son identifiant : on punche exactement dessus.
+      const { data: pr } = await db.from('projects').select('id, name, client_id, clients(name)').eq('id', pidIn).maybeSingle()
+      if (!pr) return fail('Projet introuvable dans le suivi des heures.', 404)
+      const cn = Array.isArray((pr as any).clients) ? (pr as any).clients[0]?.name : (pr as any).clients?.name
+      client = { id: (pr as any).client_id, name: cn ?? '' }
+      project = { id: pr.id, name: pr.name }
+    } else {
+      const clientName = String(body?.client ?? '').trim()
+      const projectName = String(body?.project ?? '').trim()
+      if (!clientName || !projectName) return fail('Client et projet requis')
 
-    // Projet de ce client : trouvé ou créé.
-    const { data: projects, error: pr } = await db.from('projects').select('id, name').eq('client_id', client.id)
-    if (pr) return fail(pr.message, 500)
-    let project = (projects ?? []).find(p => norm(p.name) === norm(projectName))
-    let createdProject = false
-    if (!project) {
-      const { data, error } = await db.from('projects').insert({ client_id: client.id, name: projectName }).select('id, name').single()
-      if (error || !data) return fail(error?.message ?? 'Création du projet impossible', 500)
-      project = data; createdProject = true
+      // Client : trouvé sans tenir compte des accents/majuscules, sinon créé.
+      const { data: clients, error: ce } = await db.from('clients').select('id, name')
+      if (ce) return fail(ce.message, 500)
+      client = (clients ?? []).find(c => norm(c.name) === norm(clientName))
+      if (!client) {
+        const { data, error } = await db.from('clients').insert({ name: clientName }).select('id, name').single()
+        if (error || !data) return fail(error?.message ?? 'Création du client impossible', 500)
+        client = data; createdClient = true
+      }
+
+      // Projet de ce client : trouvé ou créé.
+      const { data: projects, error: pr } = await db.from('projects').select('id, name').eq('client_id', client.id)
+      if (pr) return fail(pr.message, 500)
+      project = (projects ?? []).find(p => norm(p.name) === norm(projectName))
+      if (!project) {
+        const { data, error } = await db.from('projects').insert({ client_id: client.id, name: projectName }).select('id, name').single()
+        if (error || !data) return fail(error?.message ?? 'Création du projet impossible', 500)
+        project = data; createdProject = true
+      }
     }
+    if (!client || !project) return fail('Projet introuvable', 404)
 
     const stopped = await closeOpen()
     const { error: ie } = await db.from('time_entries').insert({
