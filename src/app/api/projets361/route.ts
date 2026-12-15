@@ -87,9 +87,10 @@ export async function POST(req: Request) {
   if (!authorized(req)) return NextResponse.json({ error: 'Non autorisé' }, { status: 401, headers })
   let body: any
   try { body = await req.json() } catch { return NextResponse.json({ error: 'Requête invalide' }, { status: 400, headers }) }
+  const db = createSupabaseAdminClient()
+  if (['entries', 'fix_edit', 'fix_add'].includes(String(body?.action))) return fixes(body, db, headers)
   if (body?.action !== 'sync' || !Array.isArray(body.items)) return NextResponse.json({ error: 'Action inconnue' }, { status: 400, headers })
 
-  const db = createSupabaseAdminClient()
   const [{ data: cl, error: e1 }, { data: pj, error: e2 }] = await Promise.all([
     db.from('clients').select('id, name'),
     db.from('projects').select('id, client_id, name'),
@@ -136,4 +137,70 @@ export async function POST(req: Request) {
     out.push({ ref, found: true, created, client_id: proj.client_id, project_id: proj.id, client: clients.find(c => c.id === proj!.client_id)?.name ?? cn, project: proj.name })
   }
   return NextResponse.json({ ok: true, results: out }, { headers })
+}
+
+// Corrections de punch demandées depuis projets361.ca et approuvées par un administrateur.
+// L'employé est identifié par son courriel ; on ne touche jamais aux punchs des autres ni à un punch en cours.
+async function fixes(body: any, db: ReturnType<typeof createSupabaseAdminClient>, headers: Record<string, string>) {
+  const fail = (error: string, status = 400) => NextResponse.json({ error }, { status, headers })
+  const email = String(body?.email ?? '').trim().toLowerCase()
+  if (!email) return fail('Courriel manquant')
+  const { data: profs, error: pe } = await db.from('profiles').select('id, email, is_active')
+  if (pe) return fail(pe.message, 500)
+  const prof = (profs ?? []).find((p: any) => (p.email ?? '').trim().toLowerCase() === email)
+  if (!prof) return fail(`Aucun compte « ${email} » dans le suivi des heures.`, 404)
+  const action = String(body.action)
+
+  if (action === 'entries') {
+    const days = Math.min(Math.max(Number(body.days) || 14, 1), 60)
+    const since = new Date(Date.now() - days * 86400000).toISOString()
+    const { data, error } = await db.from('time_entries')
+      .select('id, client_id, project_id, started_at, ended_at, total_paused_ms, clients(name), projects(name)')
+      .eq('user_id', prof.id).gte('started_at', since).order('started_at', { ascending: false }).limit(60)
+    if (error) return fail(error.message, 500)
+    const entries = (data ?? []).map((r: any) => ({
+      id: r.id, client_id: r.client_id, project_id: r.project_id, started_at: r.started_at, ended_at: r.ended_at, paused_ms: r.total_paused_ms ?? 0,
+      client: one(r.clients)?.name ?? '', project: one(r.projects)?.name ?? '',
+    }))
+    return NextResponse.json({ ok: true, entries }, { headers })
+  }
+
+  const st = new Date(String(body.started_at ?? '')), en = new Date(String(body.ended_at ?? ''))
+  if (isNaN(st.getTime()) || isNaN(en.getTime())) return fail('Dates invalides')
+  const ms = en.getTime() - st.getTime()
+  if (ms <= 0) return fail('La fin doit être après le début.')
+  if (ms > 16 * 3600000) return fail('Un punch ne peut pas dépasser 16 heures.')
+  if (en.getTime() > Date.now() + 60000) return fail('La fin ne peut pas être dans le futur.')
+  if (st.getTime() < Date.now() - 62 * 86400000) return fail('Ce punch est trop ancien pour être corrigé ici.')
+
+  async function overlaps(exceptId?: string) {
+    const { data } = await db.from('time_entries').select('id, started_at, ended_at').eq('user_id', prof!.id)
+      .lt('started_at', en.toISOString())
+    return (data ?? []).filter((r: any) => r.id !== exceptId && (!r.ended_at || new Date(r.ended_at).getTime() > st.getTime())).length > 0
+  }
+
+  if (action === 'fix_edit') {
+    const id = String(body.entry_id ?? '')
+    const { data: e } = await db.from('time_entries').select('id, ended_at, total_paused_ms').eq('id', id).eq('user_id', prof.id).maybeSingle()
+    if (!e) return fail('Punch introuvable.', 404)
+    if (!e.ended_at) return fail('Ce punch est encore en cours : arrêtez-le d’abord.', 409)
+    if (await overlaps(id)) return fail('La nouvelle plage chevauche un autre de vos punchs.', 409)
+    const paused = (e.total_paused_ms ?? 0) < ms ? (e.total_paused_ms ?? 0) : 0
+    const { error } = await db.from('time_entries').update({ started_at: st.toISOString(), ended_at: en.toISOString(), total_paused_ms: paused }).eq('id', id)
+    if (error) return fail(error.message, 500)
+    return NextResponse.json({ ok: true }, { headers })
+  }
+
+  // fix_add
+  const pid = String(body.project_id ?? '')
+  const { data: pr } = pid ? await db.from('projects').select('id, client_id').eq('id', pid).maybeSingle() : { data: null }
+  if (!pr) return fail('Projet introuvable dans le suivi des heures.', 404)
+  if (await overlaps()) return fail('Cette plage chevauche un de vos punchs existants.', 409)
+  const { error } = await db.from('time_entries').insert({
+    user_id: prof.id, client_id: pr.client_id, project_id: pr.id,
+    started_at: st.toISOString(), ended_at: en.toISOString(),
+    is_billable: true, charge_web_dept: false, charge_client: false,
+  })
+  if (error) return fail(error.message, 500)
+  return NextResponse.json({ ok: true }, { headers })
 }
